@@ -14,6 +14,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -99,14 +100,29 @@ class BetterUpsFirmwareUpdateEntity(
         self.device_entry = current
         return previous != current
 
+    def _sync_registry_device(self) -> None:
+        if not self.entity_id:
+            return
+        entity_reg = er.async_get(self.hass)
+        reg_entry = entity_reg.async_get(self.entity_id)
+        target_device_id = self.device_entry.id if self.device_entry else None
+        if reg_entry is not None and reg_entry.device_id != target_device_id:
+            self.registry_entry = entity_reg.async_update_entity(
+                self.entity_id, device_id=target_device_id
+            )
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self._refresh_device_entry()
+        self._sync_registry_device()
 
         @callback
         def _on_device_updated(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
             previous_version = self.installed_version
-            if self._refresh_device_entry() or self.installed_version != previous_version:
+            changed = self._refresh_device_entry()
+            if changed:
+                self._sync_registry_device()
+            if changed or self.installed_version != previous_version:
                 self.async_write_ha_state()
 
         self.async_on_remove(

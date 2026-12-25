@@ -812,6 +812,7 @@ async def test_update_entity_links_mqtt_device_and_installs(hass):
     entity_reg = er.async_get(hass)
     ent_entry = entity_reg.async_get_entity_id("update", DOMAIN, f"{DEVICE}_firmware")
     assert ent_entry is not None
+    assert entity_reg.async_get(ent_entry).device_id is None
     state = hass.states.get(ent_entry)
     assert state is not None and state.attributes["latest_version"] == "0.2.1"
 
@@ -823,6 +824,7 @@ async def test_update_entity_links_mqtt_device_and_installs(hass):
     )
     await hass.async_block_till_done()
     assert len(registry.devices) == 1
+    assert entity_reg.async_get(ent_entry).device_id == mqtt_device.id
     state = hass.states.get(ent_entry)
     assert state.attributes["installed_version"] == "0.2.0"
 
