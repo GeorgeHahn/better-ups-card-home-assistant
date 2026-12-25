@@ -8,6 +8,7 @@ import probatio as vol
 from homeassistant import config_entries
 from homeassistant.components import network
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -20,10 +21,23 @@ PASSWORD = selector.TextSelector(
 )
 
 
+def _valid_username(value: str) -> bool:
+    return ":" not in value and all(32 <= ord(ch) < 127 for ch in value)
+
+
+def _valid_secret(value: str) -> bool:
+    return all(32 <= ord(ch) < 127 for ch in value)
+
+
 class BetterUpsFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """No credentials survive completion; only host and stable device ID persist."""
+    """No credentials survive onboarding; opt-in OTA credentials live in OptionsFlow."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry):
+        return BetterUpsOptionsFlow()
 
     def __init__(self):
         self._host = ""
@@ -185,4 +199,77 @@ class BetterUpsFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "username_max": str(self._limits[0]),
                 "password_max": str(self._limits[1]),
             },
+        )
+
+
+class BetterUpsOptionsFlow(config_entries.OptionsFlow):
+    """Opt-in firmware OTA credentials and release preferences."""
+
+    async def async_step_init(self, user_input=None):
+        existing = dict(self.config_entry.options)
+        errors = {}
+        if user_input is not None:
+            if user_input.get("clear_ota_credentials", False):
+                return self.async_create_entry(
+                    data={
+                        "use_same_recovery_credentials": True,
+                        "allow_unsigned": bool(user_input.get("allow_unsigned", False)),
+                        "include_prereleases": bool(user_input.get("include_prereleases", False)),
+                    }
+                )
+            ota_user = user_input.get("ota_username", "")
+            ota_pass = user_input.get("ota_password", "") or existing.get("ota_password", "")
+            same_recovery = bool(user_input.get("use_same_recovery_credentials", True))
+            rec_user = user_input.get("recovery_username", "")
+            rec_pass = user_input.get("recovery_password", "") or existing.get(
+                "recovery_password", ""
+            )
+            github_token = user_input.get("github_token", "") or existing.get("github_token", "")
+            if (
+                not _valid_username(ota_user)
+                or not _valid_secret(ota_pass)
+                or not _valid_username(rec_user)
+                or not _valid_secret(rec_pass)
+                or not _valid_secret(github_token)
+                or bool(ota_user) != bool(ota_pass)
+                or (not same_recovery and bool(rec_user) != bool(rec_pass))
+            ):
+                errors["base"] = "ota_credentials"
+            else:
+                data = {
+                    "ota_username": ota_user,
+                    "ota_password": ota_pass if ota_user else "",
+                    "use_same_recovery_credentials": same_recovery,
+                    "recovery_username": "" if same_recovery else rec_user,
+                    "recovery_password": "" if same_recovery else (rec_pass if rec_user else ""),
+                    "allow_unsigned": bool(user_input.get("allow_unsigned", False)),
+                    "include_prereleases": bool(user_input.get("include_prereleases", False)),
+                    "github_token": github_token,
+                }
+                return self.async_create_entry(data=data)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional("ota_username", default=existing.get("ota_username", "")): str,
+                    vol.Optional("ota_password", default=""): PASSWORD,
+                    vol.Required(
+                        "use_same_recovery_credentials",
+                        default=existing.get("use_same_recovery_credentials", True),
+                    ): bool,
+                    vol.Optional(
+                        "recovery_username", default=existing.get("recovery_username", "")
+                    ): str,
+                    vol.Optional("recovery_password", default=""): PASSWORD,
+                    vol.Required(
+                        "allow_unsigned", default=existing.get("allow_unsigned", False)
+                    ): bool,
+                    vol.Required(
+                        "include_prereleases", default=existing.get("include_prereleases", False)
+                    ): bool,
+                    vol.Optional("github_token", default=""): PASSWORD,
+                    vol.Required("clear_ota_credentials", default=False): bool,
+                }
+            ),
+            errors=errors,
         )

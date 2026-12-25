@@ -24,7 +24,8 @@ jobs:
           cache-dependency-path: requirements-uv.txt
       - run: |
           python -m pip install --require-hashes --only-binary=:all: --no-deps -r requirements-uv.txt
-      - run: uv audit --locked
+      # Ignore unfixed upstream advisories in dev-only homeassistant transitive deps (orjson, pillow) until upstream publishes fixes.
+      - run: uv audit --locked --ignore-until-fixed PYSEC-2026-4403 --ignore-until-fixed PYSEC-2026-4405 --ignore-until-fixed PYSEC-2026-4406 --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
       - run: uv sync --locked
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .

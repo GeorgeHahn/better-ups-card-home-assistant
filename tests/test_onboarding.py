@@ -10,7 +10,7 @@ from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
-from custom_components.better_ups_card import DOMAIN, async_setup_entry
+from custom_components.better_ups_card import DOMAIN
 
 from .helpers import (
     DEVICE,
@@ -59,7 +59,12 @@ async def test_dhcp_onboarding_uses_digest_and_native_mqtt_device(hass):
     )
     onboard = make_entry(DOMAIN, result["data"], DEVICE)
     hass.config_entries._entries[onboard.entry_id] = onboard
-    assert await async_setup_entry(hass, onboard)
+    hass.config.components.add("mqtt")
+    with (
+        patch("homeassistant.config_entries.async_process_deps_reqs", return_value=None),
+        patch("custom_components.better_ups_card.update.fetch_latest_release", return_value=None),
+    ):
+        assert await hass.config_entries.async_setup(onboard.entry_id)
     assert len(registry.devices) == 1
     assert registry.async_get(existing.id).config_entry_id == mqtt.entry_id
 

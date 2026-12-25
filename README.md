@@ -80,6 +80,28 @@ The card clears the old retained state from earlier firmware on connection.
 UPS controls remain behind the card's web login, linked from the MQTT device.
 No MQTT shutdown commands are installed.
 
+## Firmware updates
+
+This integration adds a **Firmware** update entity on the existing native MQTT
+UPS device (without registering a duplicate device). Updates are **fetched by
+Home Assistant and pushed to the card** over HTTP Digest:
+
+- **Release checks:** polls `https://georgehahn.github.io/better-ups-card/ota/latest.json`
+  every 6 hours, falling back to the GitHub Releases API (or private repos when
+  an optional GitHub token is configured).
+- **Preflight checks:** downloads `app.fw` with `httpx`, verifies its size,
+  `SHA-256`, 256-byte `APP4` header, hardware family/capabilities, and Ed25519
+  signature against the card's `publisher_key` before entering recovery.
+- **Recovery and confirmation:** enters Ethernet recovery via
+  `POST /maintenance/enter`, uploads once to `POST /update` (or
+  `POST /update/unsigned` when explicitly enabled for open-mode cards), waits
+  for 15 seconds of healthy uptime, and sends `POST /confirm/app/<hash>`.
+- **Opt-in credentials:** onboarding still discards card admin credentials.
+  Open **Configure** on the integration entry to optionally store OTA web and
+  recovery Digest credentials, prerelease tracking, unsigned-image opt-in, or a
+  GitHub token. Integration diagnostics continue to omit addresses, device IDs,
+  and all credentials.
+
 ## Credentials and network security
 
 MQTT transport and the card configuration endpoint are unencrypted. HTTP Digest
@@ -88,10 +110,12 @@ credentials in the configuration request. Broker credentials are stored in card
 flash. Use a trusted LAN or isolated management network and preferably a dedicated
 broker account. Do not expose either endpoint to the internet.
 
-This integration retains the card address, stable device ID and discovery method
-in its Home Assistant config entry. It does not duplicate broker credentials or retain
-the web password there. Credentials exist transiently during onboarding and are
-not included in errors or integration diagnostics. Native MQTT continues to store
+Onboarding retains only the card address, stable device ID, and discovery method
+in the Home Assistant config entry and never stores broker credentials. If you opt
+in to Home Assistant firmware updates via **Configure**, those OTA credentials (and
+any optional GitHub token) are stored in the config entry options and can be cleared
+at any time with **Clear all saved OTA credentials and tokens**. Credentials are
+never included in errors or integration diagnostics. Native MQTT continues to store
 its own broker credentials as usual.
 
 ## Troubleshooting and removal
@@ -160,7 +184,10 @@ The test environment overrides Home Assistant's Pillow 12.3.0 pin with
 13.0.0 to address its image-decoder advisories. This intentionally differs from
 upstream HA's dependency metadata: `uv pip check` reports that one mismatch.
 It does not change users' HA installations.
-No vulnerability IDs are ignored. An audit detects known advisories; it cannot
+CI temporarily passes `--ignore-until-fixed` for unfixed upstream advisories in
+dev-only `homeassistant` transitive dependencies (`orjson`: `PYSEC-2026-4403`,
+`PYSEC-2026-4405`, `PYSEC-2026-4406`; `pillow`: `GHSA-rr9w-vmjp-9cg9`) so audits
+automatically fail again once upstream publishes fixes. An audit detects known advisories; it cannot
 guarantee that a package is free of malicious code.
 
 Licensed under MIT OR Apache-2.0; see [LICENSE](LICENSE).
