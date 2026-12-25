@@ -42,5 +42,84 @@
       "already_configured": "This card is already configured.",
       "invalid_discovery": "The discovered service does not describe a supported UPS card."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Firmware update options",
+        "description": "Optionally store HTTP Digest credentials used only when you trigger a firmware update. Leave password or token fields blank to keep existing saved values.",
+        "data": {
+          "ota_username": "Card web username",
+          "ota_password": "Card web password",
+          "use_same_recovery_credentials": "Use the same credentials in Ethernet recovery",
+          "recovery_username": "Recovery username",
+          "recovery_password": "Recovery password",
+          "allow_unsigned": "Allow installing unsigned firmware on open-mode cards",
+          "include_prereleases": "Include development prereleases",
+          "github_token": "GitHub token (optional, for private repositories)",
+          "clear_ota_credentials": "Clear all saved OTA credentials and tokens"
+        }
+      }
+    },
+    "error": {
+      "ota_credentials": "Enter printable ASCII credentials without colons in usernames, and provide both username and password for each enabled login."
+    }
+  },
+  "entity": {
+    "update": {
+      "firmware": {
+        "name": "Firmware"
+      }
+    }
+  },
+  "exceptions": {
+    "credentials_required": {
+      "message": "Configure firmware update credentials in the integration options before installing."
+    },
+    "invalid_auth": {
+      "message": "The card rejected the firmware update credentials."
+    },
+    "cannot_connect": {
+      "message": "Cannot reach the card to check firmware status."
+    },
+    "release_unavailable": {
+      "message": "The requested firmware release could not be fetched."
+    },
+    "invalid_manifest": {
+      "message": "The firmware release manifest is invalid or unsupported."
+    },
+    "invalid_capsule": {
+      "message": "The downloaded APP4 firmware capsule failed integrity checks."
+    },
+    "incompatible_hardware": {
+      "message": "This firmware release is not compatible with the card hardware or layout."
+    },
+    "signature_invalid": {
+      "message": "The firmware signature could not be verified against the card's publisher key."
+    },
+    "unsigned_rejected": {
+      "message": "This card enforces signed-only firmware updates and rejected an unsigned image."
+    },
+    "unsigned_not_allowed": {
+      "message": "Enable unsigned firmware updates in integration options before flashing an unsigned image."
+    },
+    "wrong_realm": {
+      "message": "The card responded with an unexpected authentication realm."
+    },
+    "device_busy": {
+      "message": "The card is not in a confirmed state ready for firmware installation."
+    },
+    "recovery_timeout": {
+      "message": "Timed out waiting for the card to enter confirmed Ethernet recovery."
+    },
+    "upload_failed": {
+      "message": "Firmware upload to recovery failed; the existing application remains unchanged."
+    },
+    "boot_timeout": {
+      "message": "Timed out waiting for the new firmware to reach 15 seconds of healthy uptime."
+    },
+    "confirm_failed": {
+      "message": "The new firmware could not be confirmed and will roll back to recovery if unhealthy."
+    }
   }
 }

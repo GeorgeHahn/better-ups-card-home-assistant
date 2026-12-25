@@ -25,14 +25,15 @@ def test_hacs_package_and_translations():
     assert strings == json.loads((COMPONENT / "translations" / "en.json").read_text())
     for path in COMPONENT.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "CardError"
-            ):
-                for arg in node.args:
-                    if isinstance(arg, ast.Constant):
-                        assert arg.value in strings["config"]["error"]
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                if node.func.id == "CardError":
+                    for arg in node.args:
+                        if isinstance(arg, ast.Constant):
+                            assert arg.value in strings["config"]["error"]
+                elif node.func.id == "OtaError":
+                    for arg in node.args:
+                        if isinstance(arg, ast.Constant):
+                            assert strings["exceptions"][arg.value]["message"]
 
 
 def test_network_guard_rejects_real_connections_and_dns():

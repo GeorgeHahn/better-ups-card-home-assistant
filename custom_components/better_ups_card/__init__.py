@@ -1,21 +1,29 @@
-"""Onboarding only: Home Assistant's native MQTT integration owns the device."""
+"""Onboarding and controller-fetched firmware updates; native MQTT owns the device."""
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 DOMAIN = "better_ups_card"
+PLATFORMS: list[Platform] = [Platform.UPDATE]
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await entry.runtime_data.async_refresh()
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Keep a discovery record, without creating a duplicate device or entities.
+    """Attach a firmware UpdateEntity without registering a duplicate device."""
+    from .update import BetterUpsReleaseCoordinator
 
-    Current HA device identities are scoped to config entries. Registering the
-    MQTT identifier here would produce a second device, not share MQTT's device.
-    The native MQTT device already supplies its authenticated configuration URL.
-    """
+    coordinator = BetterUpsReleaseCoordinator(hass, entry)
+    entry.runtime_data = coordinator
+    await coordinator.async_refresh()
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Removing onboarding never changes UPS or MQTT settings."""
-    return True
+    """Removing the entry never changes UPS or MQTT settings."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
